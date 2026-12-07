@@ -13,6 +13,65 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'defer-game-entry-until-youtube-sdk',
+        apply: 'build',
+        transformIndexHtml: {
+          order: 'post',
+          handler(html) {
+            const sdkTag = '<script src="https://www.youtube.com/game_api/v1"></script>';
+            if (!html.includes(sdkTag)) {
+              throw new Error('YouTube Playables SDK script not found in index.html');
+            }
+
+            let entrySrc: string | undefined;
+            html = html.replace(/<script\b([^>]*)>\s*<\/script>/gi, (tag, attributes: string) => {
+              if (!/\btype=["']module["']/i.test(attributes)) return tag;
+
+              const srcMatch = attributes.match(/\bsrc=["']([^"']+)["']/i);
+              if (!srcMatch) return tag;
+              if (entrySrc) throw new Error('Multiple module entry scripts found in index.html');
+              entrySrc = srcMatch[1];
+              return '';
+            });
+
+            if (!entrySrc) {
+              throw new Error('Vite module entry script not found in index.html');
+            }
+
+            html = html.replace(
+              /<link\b(?=[^>]*\brel=["']modulepreload["'])[^>]*>\s*/gi,
+              ''
+            );
+            html = html.replace(sdkTag, '');
+
+            const entryUrl = JSON.stringify(entrySrc);
+            const bootstrap = `<script>
+(() => {
+  const sdkScript = document.querySelector('script[src="https://www.youtube.com/game_api/v1"]');
+  if (!sdkScript) throw new Error('YouTube Playables SDK script not found');
+  let started = false;
+  const startGame = () => {
+    if (started) return;
+    started = true;
+    const entryScript = document.createElement('script');
+    entryScript.type = 'module';
+    entryScript.src = ${entryUrl};
+    document.head.appendChild(entryScript);
+  };
+  sdkScript.addEventListener('load', startGame, { once: true });
+  sdkScript.addEventListener('error', startGame, { once: true });
+  // The parser-blocking SDK script settles before the parser reaches this bootstrap.
+  window.setTimeout(startGame, 0);
+})();
+</script>`;
+
+            const headTag = /<head\b[^>]*>/i;
+            if (!headTag.test(html)) throw new Error('Head element not found in index.html');
+            return html.replace(headTag, (head) => `${head}\n    ${sdkTag}\n    ${bootstrap}`);
+          },
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
