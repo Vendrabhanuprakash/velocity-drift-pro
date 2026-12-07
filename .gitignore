@@ -6,3 +6,5 @@ coverage/
 *.log
 .env*
 !.env.example
+
+velocity-drift-pro.zip
