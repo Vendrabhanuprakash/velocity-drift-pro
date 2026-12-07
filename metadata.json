@@ -1,0 +1,6 @@
+{
+  "name": "Apex Horizon: Mountain GP",
+  "description": "High-speed 3D mountain circuit racing game with world-space driving physics, sharp hairpin turns, powerslide drifting, sculpted supercars, and Asphalt-style WebGL post-processing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
