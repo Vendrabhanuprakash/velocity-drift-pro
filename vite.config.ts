@@ -61,8 +61,10 @@ export default defineConfig(() => {
   };
   sdkScript.addEventListener('load', startGame, { once: true });
   sdkScript.addEventListener('error', startGame, { once: true });
-  // The parser-blocking SDK script settles before the parser reaches this bootstrap.
-  window.setTimeout(startGame, 0);
+  if (window.ytgame && window.ytgame.SDK_VERSION) startGame();
+  window.setTimeout(() => {
+    if (!navigator.onLine && !window.ytgame?.SDK_VERSION) startGame();
+  }, 4000);
 })();
 </script>`;
 

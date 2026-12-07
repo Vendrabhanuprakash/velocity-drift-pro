@@ -1,6 +1,7 @@
 import { LevelId } from './types/racing';
 
 export interface YTGameSDK {
+  SDK_VERSION?: string | number;
   IN_PLAYABLES_ENV?: boolean;
   game: {
     firstFrameReady: () => void;
@@ -27,18 +28,15 @@ declare global {
   interface Window {
     ytgame?: YTGameSDK;
   }
-  const ytgame: YTGameSDK | undefined;
 }
-
-export const inPlayables: boolean =
-  typeof window !== 'undefined' &&
-  typeof window.ytgame !== 'undefined' &&
-  Boolean(window.ytgame.IN_PLAYABLES_ENV);
 
 function getSdk(): YTGameSDK | undefined {
   if (typeof window === 'undefined') return undefined;
-  return window.ytgame ?? (typeof ytgame !== 'undefined' ? ytgame : undefined);
+  const sdk = window.ytgame;
+  return sdk?.SDK_VERSION ? sdk : undefined;
 }
+
+export const inPlayables = Boolean(getSdk()?.IN_PLAYABLES_ENV);
 
 export interface PlayablesSaveData {
   unlockedLevels: LevelId[];
@@ -80,18 +78,20 @@ export function notifyGameReady(): void {
 }
 
 export function isSystemAudioEnabled(): boolean {
-  if (!inPlayables) return true;
+  const sdk = getSdk();
+  if (!sdk?.IN_PLAYABLES_ENV) return true;
   try {
-    return getSdk()?.system?.isAudioEnabled() ?? true;
+    return sdk.system.isAudioEnabled();
   } catch {
     return true;
   }
 }
 
 export function subscribeAudioEnabledChange(cb: (enabled: boolean) => void): () => void {
-  if (!inPlayables) return () => {};
+  const sdk = getSdk();
+  if (!sdk?.IN_PLAYABLES_ENV) return () => {};
   try {
-    const unsub = getSdk()?.system?.onAudioEnabledChange(cb);
+    const unsub = sdk.system.onAudioEnabledChange(cb);
     return typeof unsub === 'function' ? unsub : () => {};
   } catch {
     return () => {};
@@ -102,13 +102,13 @@ export function subscribePauseResume(
   onPause: () => void,
   onResume: () => void
 ): () => void {
-  if (!inPlayables) return () => {};
+  const sdk = getSdk();
+  if (!sdk?.IN_PLAYABLES_ENV) return () => {};
   let unsubPause: (() => void) | undefined;
   let unsubResume: (() => void) | undefined;
   try {
-    const sdk = getSdk();
-    unsubPause = sdk?.system?.onPause(onPause);
-    unsubResume = sdk?.system?.onResume(onResume);
+    unsubPause = sdk.system.onPause(onPause);
+    unsubResume = sdk.system.onResume(onResume);
   } catch {
     // Graceful fallback
   }
