@@ -1,13 +1,31 @@
 import {createRoot} from 'react-dom/client';
 import './index.css';
 
-async function startGame() {
-  const sdkDeadline = performance.now() + 1500;
-
-  // Standalone and offline browsers can start without the Playables SDK.
-  while (!window.ytgame && performance.now() < sdkDeadline) {
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 10));
+declare global {
+  interface Window {
+    __ytSdkLoaded?: boolean;
   }
+}
+
+async function waitForSdkScript(): Promise<void> {
+  if (window.__ytSdkLoaded) return;
+
+  const sdkScript = document.getElementById('ytgame-sdk') as HTMLScriptElement | null;
+  if (!sdkScript) return;
+
+  await new Promise<void>((resolve) => {
+    const timeout = window.setTimeout(resolve, 2500);
+    const done = () => {
+      window.clearTimeout(timeout);
+      resolve();
+    };
+    sdkScript.addEventListener('load', done, {once: true});
+    sdkScript.addEventListener('error', done, {once: true});
+  });
+}
+
+async function startGame() {
+  await waitForSdkScript();
 
   const {default: App} = await import('./App');
   createRoot(document.getElementById('root')!).render(<App />);
